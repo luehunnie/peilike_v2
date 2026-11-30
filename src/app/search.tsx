@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClassTimetable, Session } from '../domain/types';
 import { searchSessions, type SearchHit } from '../domain/search';
+import { ThemeToggle } from './theme-toggle';
 import { WD } from './ui';
 
 /*
@@ -73,10 +74,13 @@ export function SearchPalette({ cls, onClose, onPick }: {
   return (
     <div className="workspace">
       <div className="search-content">
-        <button className="breadcrumb" onClick={onClose}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-          <span className="back-label">返回课表</span>
-        </button>
+        <div className="search-topbar">
+          <button className="breadcrumb" onClick={onClose}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            <span className="back-label">返回课表</span>
+          </button>
+          <ThemeToggle />
+        </div>
 
         <div className="page-head">
           <div>
