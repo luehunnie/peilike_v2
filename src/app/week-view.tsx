@@ -15,6 +15,8 @@ import { SchoolBrand } from './brand';
 import { CourseLegend } from './course-legend';
 import { CalendarOverlay, MonthCalendar } from './calendar-navigation';
 import { dateInWeek } from './calendar-dates';
+import { useTheme, type Theme } from './theme';
+import { ThemeToggle } from './theme-toggle';
 
 /*
  * 周视图：交互（横滑翻周、叠放、当前节次定位）自上游嘎嘎课程表 src/app/RealApp.tsx 的
@@ -53,10 +55,11 @@ function useNowMinutes(): number {
 }
 
 /** 一周的日期条 + 节次网格（纵轴见 domain/time-axis） */
-function WeekGrid({ sem, cls, week, today, selectedDate, now, isCurrentWeek, selectedCourse, hiddenCourses, active, onPick }: {
+function WeekGrid({ sem, cls, week, theme, today, selectedDate, now, isCurrentWeek, selectedCourse, hiddenCourses, active, onPick }: {
   sem: Semester;
   cls: ClassTimetable;
   week: number;
+  theme: Theme;
   today: string;
   selectedDate: string;
   now: number;
@@ -68,7 +71,7 @@ function WeekGrid({ sem, cls, week, today, selectedDate, now, isCurrentWeek, sel
   /** 点卡片打开详情：带上该时段的叠放组 */
   onPick?: (s: Session, cluster: readonly Session[]) => void;
 }) {
-  const colors = useMemo(() => courseColors(cls.sessions.map(s => s.course)), [cls]);
+  const colors = useMemo(() => courseColors(cls.sessions.map(s => s.course), theme), [cls, theme]);
   const scheduled = useMemo(() => weekSessions(cls, week), [cls, week]);
   const byDay = useMemo(() => new Map([...scheduled].map(([day, sessions]) => [day, sessions.filter(s => !hiddenCourses.has(s.course))])), [scheduled, hiddenCourses]);
   /* 固定周一到周五，当周该班有周六课时多出周六一列 */
@@ -162,7 +165,7 @@ function WeekGrid({ sem, cls, week, today, selectedDate, now, isCurrentWeek, sel
                     const top = axis.y(minOf(s.startPeriod, 'start')) + CARD_INSET;
                     const cellH = axis.y(minOf(s.endPeriod, 'end')) - top - CARD_INSET;
                     const covered = lane > 0 ? Math.max(0, ...cluster.slice(0, lane).map((x) => axis.y(minOf(x.endPeriod, 'end')) - CARD_INSET - top)) : 0;
-                    const ring = stacked ? `inset 0 0 0 1.5px ${lane > 0 ? 'rgba(217,169,75,.55)' : '#D9A94B'}` : undefined;
+                    const ring = stacked ? `inset 0 0 0 1.5px var(${lane > 0 ? '--conflict-muted' : '--conflict'})` : undefined;
                     return (
                       <div
                         key={cls.sessions.indexOf(s)}
@@ -195,7 +198,7 @@ function WeekGrid({ sem, cls, week, today, selectedDate, now, isCurrentWeek, sel
                           />
                         </button>
                         {stacked && front && (
-                          <span className="pointer-events-none absolute top-[-5px] right-[-6px] z-10 flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#D9A94B] text-[8.5px] leading-none font-bold text-white ring-[2px] ring-(--page)">
+                          <span className="pointer-events-none absolute top-[-5px] right-[-6px] z-10 flex h-[14px] w-[14px] items-center justify-center rounded-full bg-(--conflict) text-[8.5px] leading-none font-bold text-(--conflict-ink) ring-[2px] ring-(--page)">
                             {size}
                           </span>
                         )}
@@ -289,7 +292,8 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
   const [datePicker, setDatePicker] = useState(false);
   const monthTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => { setMonth(`${selectedDate.slice(0, 7)}-01`); }, [selectedDate]);
-  const colors = useMemo(() => courseColors(cls.sessions.map(s => s.course)), [cls]);
+  const theme = useTheme();
+  const colors = useMemo(() => courseColors(cls.sessions.map(s => s.course), theme), [cls, theme]);
   const [isDesktop, setIsDesktop] = useState(() => matchMedia('(min-width: 760px)').matches);
   const pendingClass = useRef<ClassTimetable | null>(null);
   useEffect(() => {
@@ -448,6 +452,7 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg><span>搜索课程</span>
             </button>
             <button className="class-switch-trigger" onClick={() => openMenu('classes')} aria-haspopup="dialog" aria-expanded={menu === 'classes'}><span className="desktop-class-label">切换</span>班级<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+            <ThemeToggle />
           </div>
         </header>
         {phase !== 'in' && (
@@ -512,6 +517,7 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
                               sem={sem}
                               cls={cls}
                               week={w}
+                              theme={theme}
                               selectedDate={selectedDate}
                               today={today}
                               now={now}

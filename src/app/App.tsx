@@ -6,6 +6,7 @@ import { ClassSelect } from './class-select';
 import { WeekView } from './week-view';
 import { DataNotice } from './data-notice';
 import { SchoolBrand } from './brand';
+import { ThemeToggle } from './theme-toggle';
 import { todayStr } from '../domain/dates';
 
 /*
@@ -37,7 +38,7 @@ const writeStored = (name: string): void => {
 function Loading() {
   return (
     <div data-shell className="status-shell">
-      <header className="masthead"><div className="mast-inner"><SchoolBrand /></div></header>
+      <header className="masthead"><div className="mast-inner"><SchoolBrand /><ThemeToggle /></div></header>
       <main className="status-content">
         <div className="text-[13px] font-medium" role="status">正在加载课表</div>
       </main>
@@ -49,9 +50,9 @@ function Loading() {
 function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div data-shell className="status-shell">
-      <header className="masthead"><div className="mast-inner"><SchoolBrand /></div></header>
+      <header className="masthead"><div className="mast-inner"><SchoolBrand /><ThemeToggle /></div></header>
       <main className="status-content">
-        <div className="w-full max-w-[360px] rounded-[18px] border border-(--line) bg-(--paper) px-6 py-8 text-center">
+        <div className="w-full max-w-[360px] rounded-[18px] border border-(--line) bg-(--panel) px-6 py-8 text-center">
           <div className="text-[17px] font-semibold text-(--ink)">课表加载失败</div>
           <div className="mt-1.5 text-[12px] text-(--muted)">网络不可用或服务器暂时无法访问</div>
           <button

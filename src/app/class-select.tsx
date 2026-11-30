@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClassTimetable, TimetableData } from '../domain/types';
 import { departmentsOrdered } from '../domain/classes';
 import { SchoolBrand } from './brand';
+import { ThemeToggle } from './theme-toggle';
 
 /*
  * 班级选择页（issue #5 / PRD §3.5）：单屏两级列表，先院系后班级；选完回给 App 写记忆。
@@ -105,6 +106,7 @@ export function ClassSelect({ data, initialClass, onPick }: {
       <header className="masthead">
         <div className="mast-inner">
           <SchoolBrand />
+          <ThemeToggle />
         </div>
       </header>
       <main className="directory-main">

@@ -14,11 +14,20 @@
     <meta name="apple-mobile-web-app-title" content="peilike" />
     <script>
       ;(function () {
-        if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark'
+        var stored = null
+        try {
+          stored = localStorage.getItem('peili-theme')
+        } catch (e) {}
+        var theme = stored === 'light' || stored === 'dark'
+          ? stored
+          : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        document.documentElement.dataset.theme = theme
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#17111e' : '#6510ad')
       })()
     </script>
     <style>
-      html, body { margin: 0; background: #f6f5f8; }
+      html, body { margin: 0; background: #fff; }
       [data-theme='dark'], [data-theme='dark'] body { background: #17111e; }
     </style>
   </head>
