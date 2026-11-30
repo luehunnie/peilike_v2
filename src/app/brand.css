@@ -1,0 +1,206 @@
+/* 覆盖 @layer base 中全局 svg 的 20px / stroke: currentColor 默认规则 */
+.peilike-logo-mark {
+  --peilike-pill-dip-opacity: 0.92;
+  --peilike-sheen-peak-opacity: 0.55;
+  --peilike-sheen-mid-opacity: 0.45;
+  display: block;
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: none;
+  stroke-width: 0;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  flex: none;
+}
+
+.peilike-logo-mark[data-logo-theme='dark'] {
+  --peilike-pill-dip-opacity: 0.9;
+  --peilike-sheen-peak-opacity: 0.65;
+  --peilike-sheen-mid-opacity: 0.52;
+}
+
+.peilike-logo-board,
+.peilike-logo-pill-1,
+.peilike-logo-pill-2,
+.peilike-logo-pill-3,
+.peilike-logo-course-1,
+.peilike-logo-course-2,
+.peilike-logo-course-3,
+.peilike-logo-course-4,
+.peilike-logo-sheen,
+.peilike-logo-spark {
+  transform-box: view-box;
+}
+
+.peilike-logo-board {
+  transform-origin: 53px 114px;
+}
+
+.peilike-logo-pill-1 {
+  transform-origin: 29px 52px;
+}
+
+.peilike-logo-pill-2 {
+  transform-origin: 53px 52px;
+}
+
+.peilike-logo-pill-3 {
+  transform-origin: 77px 52px;
+}
+
+.peilike-logo-course-1 {
+  transform-origin: 29px 74px;
+}
+
+.peilike-logo-course-2 {
+  transform-origin: 29px 98px;
+}
+
+.peilike-logo-course-3 {
+  transform-origin: 53px 89.5px;
+}
+
+.peilike-logo-course-4 {
+  transform-origin: 77px 98px;
+}
+
+.peilike-logo-sheen {
+  transform-origin: 53px 86px;
+  opacity: 0;
+}
+
+.peilike-logo-spark {
+  transform-origin: 94.5px 34.5px;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-board {
+  animation: board-lift 4.2s cubic-bezier(0.22, 0.9, 0.32, 1) infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-pill-1 {
+  animation: pill-pulse-1 4.2s ease-in-out infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-pill-2 {
+  animation: pill-pulse-2 4.2s ease-in-out infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-pill-3 {
+  animation: pill-pulse-3 4.2s ease-in-out infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-course-1 {
+  animation: course-pop-1 4.2s cubic-bezier(0.22, 0.9, 0.32, 1) infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-course-2 {
+  animation: course-pop-2 4.2s cubic-bezier(0.22, 0.9, 0.32, 1) infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-course-3 {
+  animation: course-pop-hero 4.2s cubic-bezier(0.22, 0.9, 0.32, 1) infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-course-4 {
+  animation: course-pop-4 4.2s cubic-bezier(0.22, 0.9, 0.32, 1) infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-sheen {
+  animation: sheen-sweep 4.2s cubic-bezier(0.32, 0.08, 0.24, 1) infinite;
+}
+
+.peilike-logo-mark.is-playing .peilike-logo-spark {
+  animation: spark-ignite 4.2s cubic-bezier(0.22, 0.92, 0.32, 1) infinite;
+}
+
+@keyframes board-lift {
+  0%, 48%, 100% { transform: translateY(0px) scale(1, 1); }
+  9% { transform: translateY(1.1px) scale(1.012, 0.988); }
+  22% { transform: translateY(-2.0px) scale(0.992, 1.012); }
+  34% { transform: translateY(0.3px) scale(1.004, 0.997); }
+  70% { transform: translateY(-0.9px) scale(1, 1.004); }
+}
+
+@keyframes pill-pulse-1 {
+  0%, 10%, 34%, 100% { transform: scale(1, 1); opacity: 1; }
+  18% { transform: scale(1.14, 1.12); opacity: 1; }
+  26% { transform: scale(0.97, 0.98); opacity: var(--peilike-pill-dip-opacity); }
+}
+
+@keyframes pill-pulse-2 {
+  0%, 14%, 38%, 100% { transform: scale(1, 1); opacity: 1; }
+  22% { transform: scale(1.16, 1.12); opacity: 1; }
+  30% { transform: scale(0.97, 0.98); opacity: var(--peilike-pill-dip-opacity); }
+  70% { transform: scale(1.08, 1.06); opacity: 1; }
+}
+
+@keyframes pill-pulse-3 {
+  0%, 18%, 42%, 100% { transform: scale(1, 1); opacity: 1; }
+  26% { transform: scale(1.14, 1.12); opacity: 1; }
+  34% { transform: scale(0.97, 0.98); opacity: var(--peilike-pill-dip-opacity); }
+}
+
+@keyframes course-pop-1 {
+  0%, 8%, 42%, 100% { transform: translateY(0px) scale(1); }
+  13% { transform: translateY(0.6px) scale(0.95); }
+  22% { transform: translateY(-1.5px) scale(1.06); }
+  32% { transform: translateY(0.2px) scale(0.99); }
+}
+
+@keyframes course-pop-2 {
+  0%, 10%, 44%, 100% { transform: translateY(0px) scale(1); }
+  15% { transform: translateY(0.5px) scale(0.96); }
+  24% { transform: translateY(-1.2px) scale(1.045); }
+  34% { transform: translateY(0.2px) scale(0.99); }
+}
+
+@keyframes course-pop-hero {
+  0%, 11%, 46%, 100% { transform: translateY(0px) scale(1); }
+  16% { transform: translateY(0.8px) scale(0.95, 0.97); }
+  25% { transform: translateY(-2.0px) scale(1.065, 1.045); }
+  36% { transform: translateY(0.3px) scale(0.99, 0.995); }
+  70% { transform: translateY(-0.9px) scale(1.035, 1.025); }
+}
+
+@keyframes course-pop-4 {
+  0%, 14%, 48%, 100% { transform: translateY(0px) scale(1); }
+  19% { transform: translateY(0.5px) scale(0.96); }
+  28% { transform: translateY(-1.2px) scale(1.05); }
+  38% { transform: translateY(0.2px) scale(0.99); }
+}
+
+@keyframes sheen-sweep {
+  0%, 15% { transform: translateX(-62px) skewX(-22deg); opacity: 0; }
+  20% { opacity: var(--peilike-sheen-peak-opacity); }
+  34% { transform: translateX(62px) skewX(-22deg); opacity: var(--peilike-sheen-mid-opacity); }
+  39%, 100% { transform: translateX(74px) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes spark-ignite {
+  0%, 48%, 100% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+  10% { transform: translate(-0.7px, 0.9px) rotate(6deg) scale(0.88); }
+  24% { transform: translate(2.4px, -2.2px) rotate(-8deg) scale(1.11); }
+  34% { transform: translate(-0.2px, 0.3px) rotate(2.5deg) scale(0.97); }
+  42% { transform: translate(0px, -0.2px) rotate(-0.8deg) scale(1.015); }
+  70% { transform: translate(0.9px, -0.9px) rotate(-4deg) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peilike-logo-mark.is-playing .peilike-logo-board,
+  .peilike-logo-mark.is-playing .peilike-logo-pill-1,
+  .peilike-logo-mark.is-playing .peilike-logo-pill-2,
+  .peilike-logo-mark.is-playing .peilike-logo-pill-3,
+  .peilike-logo-mark.is-playing .peilike-logo-course-1,
+  .peilike-logo-mark.is-playing .peilike-logo-course-2,
+  .peilike-logo-mark.is-playing .peilike-logo-course-3,
+  .peilike-logo-mark.is-playing .peilike-logo-course-4,
+  .peilike-logo-mark.is-playing .peilike-logo-sheen,
+  .peilike-logo-mark.is-playing .peilike-logo-spark {
+    animation: none !important;
+  }
+
+  .peilike-logo-mark .peilike-logo-sheen {
+    opacity: 0 !important;
+  }
+}
