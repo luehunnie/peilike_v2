@@ -1,0 +1,10 @@
+services:
+  peilike:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18082:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
