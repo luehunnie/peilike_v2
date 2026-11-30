@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
-import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react';
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'motion/react';
 import { CARD_INSET, buildAxis, rowHeights } from '../domain/time-axis';
 import { currentPeriod, hasSaturday, stackLanes, timeGridOf, weekSessions } from '../domain/engine';
 import { courseColors } from '../domain/palette';
@@ -100,8 +100,14 @@ function WeekGrid({ sem, cls, week, theme, today, selectedDate, now, isCurrentWe
   const gridH = axis.height + 8;
 
   /* 当前节次整行高亮：只在显示的周是今天所在周时才有意义 */
+  const reduced = useReducedMotion();
   const current = isCurrentWeek ? currentPeriod(sem.periods, now) : null;
   const curSeg = current != null ? axis.segs.find((s) => s.kind === 'period' && s.index === current) : undefined;
+  const emptyMessage = [...scheduled.values()].every(sessions => sessions.length === 0)
+    ? '本周没有课程安排'
+    : [...byDay.values()].every(sessions => sessions.length === 0)
+      ? '本周课程已全部隐藏，请在「本班课程」中点眼睛恢复显示'
+      : null;
 
   const gridEl = useRef<HTMLDivElement | null>(null);
   const setGridEl = useCallback((el: HTMLDivElement | null) => {
@@ -117,6 +123,8 @@ function WeekGrid({ sem, cls, week, theme, today, selectedDate, now, isCurrentWe
     ro.observe(el);
     return () => ro.disconnect();
   }, [days.length]);
+
+  let cardOrder = 0;
 
   return (
     <>
@@ -136,17 +144,36 @@ function WeekGrid({ sem, cls, week, theme, today, selectedDate, now, isCurrentWe
         })}
       </div>
 
-      {[...scheduled.values()].every(sessions => sessions.length === 0)
-        ? <p className="empty-week" role="status">本周没有课程安排</p>
-        : [...byDay.values()].every(sessions => sessions.length === 0) && <p className="empty-week" role="status">本周课程已全部隐藏，请在「本班课程」中点眼睛恢复显示</p>}
+      <AnimatePresence initial={false}>
+        {emptyMessage && (
+          <motion.p
+            key={emptyMessage}
+            className="empty-week"
+            role="status"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4, transition: { duration: 0.14 } }}
+            transition={reduced ? { duration: 0.01 } : { duration: 0.2, ease: UI_EASE }}
+          >
+            {emptyMessage}
+          </motion.p>
+        )}
+      </AnimatePresence>
       <div className="relative mt-2">
         <WeekLines axis={axis} />
-        {curSeg && (
-          <div
-            className="pointer-events-none absolute right-0 left-[38px] min-[760px]:left-[50px] rounded-[8px] bg-(--lavender)"
-            style={{ top: curSeg.y0 + 2, height: curSeg.y1 - curSeg.y0 - 4 }}
-          />
-        )}
+        <AnimatePresence initial={false}>
+          {curSeg && (
+            <motion.div
+              key="current-period"
+              className="current-period-band pointer-events-none absolute right-0 left-[38px] min-[760px]:left-[50px] rounded-[8px] bg-(--lavender)"
+              style={{ top: curSeg.y0 + 2, height: curSeg.y1 - curSeg.y0 - 4 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={reduced ? { duration: 0.01 } : { duration: 0.22, ease: UI_EASE }}
+            />
+          )}
+        </AnimatePresence>
         <div className="flex pt-1.5">
           <WeekAxis axis={axis} timed={timed} current={current} />
           <div ref={setGridEl} className="relative flex flex-1 gap-[3px]" style={{ height: gridH }}>
@@ -166,6 +193,7 @@ function WeekGrid({ sem, cls, week, theme, today, selectedDate, now, isCurrentWe
                     const cellH = axis.y(minOf(s.endPeriod, 'end')) - top - CARD_INSET;
                     const covered = lane > 0 ? Math.max(0, ...cluster.slice(0, lane).map((x) => axis.y(minOf(x.endPeriod, 'end')) - CARD_INSET - top)) : 0;
                     const ring = stacked ? `inset 0 0 0 1.5px var(${lane > 0 ? '--conflict-muted' : '--conflict'})` : undefined;
+                    const enterDelay = active ? Math.min(cardOrder++ * 18, 160) : 0;
                     return (
                       <div
                         key={cls.sessions.indexOf(s)}
@@ -176,7 +204,8 @@ function WeekGrid({ sem, cls, week, theme, today, selectedDate, now, isCurrentWe
                           left: lane * 5,
                           right: -lane * 5,
                           zIndex: stacked ? (emphasized ? 7 : 6 - lane) : undefined,
-                        }}
+                          '--enter-delay': `${enterDelay}ms`,
+                        } as CSSProperties}
                       >
                         <button
                           aria-label={`${s.course}，${s.location || '地点未提供'}，第 ${s.startPeriod}–${s.endPeriod} 节${stacked ? `，同时段 ${size} 门课` : ''}${selectedCourse === s.course ? '，已强调' : ''}`}
@@ -220,52 +249,89 @@ const SWIPE_LOCK = 8
 const SWIPE_RATIO = 0.3
 const SWIPE_VELOCITY = 0.5
 const SWIPE_EASE = [0.25, 1, 0.5, 1] as const
+const UI_EASE = [0.22, 1, 0.36, 1] as const
 
-/** 周次下拉（参考样式表的 .week-picker）：5 列周次网格，选中周紫底、本周紫描边，点外部收起 */
+/** 周次下拉（参考样式表的 .week-picker）：5 列周次网格，选中周紫底、本周紫描边，点外部或 Esc 收起 */
 function WeekPicker({ sem, week, thisWeek, onPick }: {
   sem: Semester;
   week: number;
   thisWeek: number;
   onPick: (w: number) => void;
 }) {
-  const ref = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
+  const reduced = useReducedMotion();
+  const menuId = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const pick = (w: number) => {
     onPick(w);
-    ref.current?.removeAttribute('open');
+    setOpen(false);
   };
   useEffect(() => {
+    if (!open) return;
     const onDoc = (e: PointerEvent) => {
-      if (ref.current?.hasAttribute('open') && !ref.current.contains(e.target as Node)) {
-        ref.current.removeAttribute('open');
-      }
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.sheet-panel, .calendar-overlay')) return;
+      e.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
     };
     document.addEventListener('pointerdown', onDoc);
-    return () => document.removeEventListener('pointerdown', onDoc);
-  }, []);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDoc);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
   return (
-    <details ref={ref} className="week-picker">
-      <summary aria-label={`选择教学周，当前第 ${week} 周`}>
+    <div ref={ref} className="week-picker">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="week-picker-trigger"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={menuId}
+        aria-label={`选择教学周，当前第 ${week} 周`}
+        onClick={() => setOpen((v) => !v)}
+      >
         第 {week} 周
         <small className="num">/ {sem.totalWeeks} 周</small>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      </summary>
-      <div className="week-menu">
-        <strong>选择教学周</strong>
-        <div className="week-options">
-          {Array.from({ length: sem.totalWeeks }, (_, i) => i + 1).map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => pick(n)}
-              aria-current={n === week || undefined}
-              className={`num${n === thisWeek ? ' this' : ''}`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      </div>
-    </details>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            id={menuId}
+            role="dialog"
+            aria-label="选择教学周"
+            className="week-menu origin-top-left min-[760px]:origin-top-right"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: -6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4, transition: { duration: 0.12 } }}
+            transition={reduced ? { duration: 0.01 } : { duration: 0.18, ease: UI_EASE }}
+          >
+            <strong>选择教学周</strong>
+            <div className="week-options">
+              {Array.from({ length: sem.totalWeeks }, (_, i) => i + 1).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => pick(n)}
+                  aria-current={n === week || undefined}
+                  className={`num${n === thisWeek ? ' this' : ''}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -293,6 +359,7 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
   const monthTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => { setMonth(`${selectedDate.slice(0, 7)}-01`); }, [selectedDate]);
   const theme = useTheme();
+  const reduced = useReducedMotion();
   const colors = useMemo(() => courseColors(cls.sessions.map(s => s.course), theme), [cls, theme]);
   const [isDesktop, setIsDesktop] = useState(() => matchMedia('(min-width: 760px)').matches);
   const pendingClass = useRef<ClassTimetable | null>(null);
@@ -455,11 +522,22 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
             <ThemeToggle />
           </div>
         </header>
-        {phase !== 'in' && (
-          <div className="term-note" role="status">
-            所选日期在学期外，显示第 {week} 周（{selectedDate}）
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {phase !== 'in' && (
+            <motion.div
+              key="term-note"
+              className="overflow-hidden"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }}
+              transition={reduced ? { duration: 0.01 } : { duration: 0.22, ease: UI_EASE }}
+            >
+              <div className="term-note" role="status">
+                所选日期在学期外，显示第 {week} 周（{selectedDate}）
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <section className="board" aria-label="周课表">
           <div className="board-tools">
@@ -474,9 +552,20 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
                 <button onClick={() => setWeek(week - 1)} disabled={week <= 1} aria-label="上一周">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h14" /></svg>
                 </button>
-                {selectedDate !== today && (
-                  <button className="current-week" onClick={() => pickDate(today)}>今天</button>
-                )}
+                <AnimatePresence initial={false}>
+                  {selectedDate !== today && (
+                    <motion.span
+                      key="today-btn"
+                      className="inline-flex"
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.88 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.88, transition: { duration: 0.12 } }}
+                      transition={reduced ? { duration: 0.01 } : { duration: 0.18, ease: UI_EASE }}
+                    >
+                      <button className="current-week" onClick={() => pickDate(today)}>今天</button>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
                 <button onClick={() => setWeek(week + 1)} disabled={week >= sem.totalWeeks} aria-label="下一周">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
                 </button>
@@ -495,9 +584,9 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
               {/* 相邻周在这层裁掉 */}
               <motion.div
                 key={week}
-                initial={swiped.current ? false : { opacity: 0, transform: `translateX(${dir * 28}px)` }}
-                animate={{ opacity: 1, transform: 'translateX(0px)' }}
-                transition={{ type: 'tween', ease: SWIPE_EASE, duration: 0.22 }}
+                initial={swiped.current || reduced ? false : { opacity: 0, x: dir * 28 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={reduced ? { duration: 0.01 } : { type: 'tween', ease: SWIPE_EASE, duration: 0.22 }}
                 className="overflow-hidden"
               >
                 <motion.div className="flex w-[300%] -ml-[100%] items-start" style={{ x }}>
@@ -562,10 +651,10 @@ export function WeekView({ data, cls, selectedDate, onSelectDate, onPickClass }:
         {search && (
           <motion.div
             key="search"
-            initial={{ opacity: 0, transform: 'translateX(24px)' }}
-            animate={{ opacity: 1, transform: 'translateX(0px)' }}
-            exit={{ opacity: 0, transform: 'translateX(24px)' }}
-            transition={PAGE}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
+            transition={reduced ? { duration: 0.08 } : PAGE}
             className="fixed inset-0 z-[35] overflow-y-auto bg-(--page) will-change-transform [scrollbar-width:none]"
           >
             <SearchPalette

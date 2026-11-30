@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ClassTimetable, Semester, Session } from '../domain/types';
 import { fmtWeeks } from '../domain/weeks';
 import { WD, Sheet, SheetClose } from './ui';
+
+const DETAIL_EASE = [0.22, 1, 0.36, 1] as const;
 
 /*
  * 课程详情弹层（issue #6 / PRD §3.3）：点课程卡片打开的底部 Sheet，交互自上游嘎嘎课程表
@@ -40,6 +43,7 @@ export function CourseDetailSheet({ sem, cls, picked, cluster, onClose }: {
   onClose: () => void;
 }) {
   const dismiss = useRef<(() => void) | null>(null);
+  const reduced = useReducedMotion();
   /* 主体课程：点「同时段」里的其他课切换 */
   const [target, setTarget] = useState(picked);
 
@@ -52,6 +56,13 @@ export function CourseDetailSheet({ sem, cls, picked, cluster, onClose }: {
   /* 叠放组里除主体外的其他课程（同名只列一次） */
   const others = [...new Map((cluster ?? [picked]).filter((s) => s.course !== target.course).map((s) => [s.course, s])).values()];
 
+  const swapMotion = {
+    initial: reduced ? { opacity: 0 } : { opacity: 0, y: 6 },
+    animate: { opacity: 1, y: 0 },
+    exit: reduced ? { opacity: 0 } : { opacity: 0, y: -4, transition: { duration: 0.11, ease: [0.4, 0, 1, 1] as const } },
+    transition: reduced ? { duration: 0.01 } : { duration: 0.19, ease: DETAIL_EASE },
+  };
+
   return (
     <Sheet onClose={onClose} dismissRef={dismiss}>
       <div className="detail-title relative">
@@ -59,56 +70,64 @@ export function CourseDetailSheet({ sem, cls, picked, cluster, onClose }: {
           <SheetClose onClick={() => dismiss.current?.()} />
         </div>
         <div className="eyebrow">课程详情</div>
-        <h1>{target.course}</h1>
-        <div className="detail-meta">
-          {target.teacher && (
-            <span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-              {target.teacher}
-            </span>
-          )}
-          {target.location && (
-            <span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
-              {target.location}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {others.length > 0 && (
-        <div className="detail-section">
-          <h2>同时段</h2>
-          {others.map((o) => (
-            <button key={o.course} onClick={() => setTarget(o)} className="session-row w-full text-left">
-              {stampOf(o)}
-              <span className="session-info">
-                <strong className="block">{o.course}</strong>
-                <p>{[o.teacher, o.location].filter(Boolean).join(' · ') || '—'}</p>
-              </span>
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="mt-4 w-4 h-4"><path d="m9 5 7 7-7 7" /></svg>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="detail-section">
-        <h2>全部上课时段</h2>
-        {sessions.map((s, i) => {
-          const { periods, time } = periodText(sem, s);
-          const meta = [time, s.location].filter(Boolean).join(' · ');
-          return (
-            <div key={`${s.weekday}-${s.startPeriod}-${s.endPeriod}-${s.weeks.join(',')}#${i}`} className="session-row">
-              {stampOf(s)}
-              <div className="session-info">
-                <strong>{periods}</strong>
-                {meta && <p>{meta}</p>}
-                <span className="weeks num">{fmtWeeks(s.weeks, sem.totalWeeks)}</span>
-              </div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={target.course} {...swapMotion}>
+            <h1>{target.course}</h1>
+            <div className="detail-meta">
+              {target.teacher && (
+                <span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                  {target.teacher}
+                </span>
+              )}
+              {target.location && (
+                <span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+                  {target.location}
+                </span>
+              )}
             </div>
-          );
-        })}
+          </motion.div>
+        </AnimatePresence>
       </div>
+
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={target.course} {...swapMotion}>
+          {others.length > 0 && (
+            <div className="detail-section">
+              <h2>同时段</h2>
+              {others.map((o) => (
+                <button key={o.course} onClick={() => setTarget(o)} className="session-row text-left">
+                  {stampOf(o)}
+                  <span className="session-info">
+                    <strong className="block">{o.course}</strong>
+                    <p>{[o.teacher, o.location].filter(Boolean).join(' · ') || '—'}</p>
+                  </span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="mt-4 w-4 h-4"><path d="m9 5 7 7-7 7" /></svg>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="detail-section">
+            <h2>全部上课时段</h2>
+            {sessions.map((s, i) => {
+              const { periods, time } = periodText(sem, s);
+              const meta = [time, s.location].filter(Boolean).join(' · ');
+              return (
+                <div key={`${s.weekday}-${s.startPeriod}-${s.endPeriod}-${s.weeks.join(',')}#${i}`} className="session-row">
+                  {stampOf(s)}
+                  <div className="session-info">
+                    <strong>{periods}</strong>
+                    {meta && <p>{meta}</p>}
+                    <span className="weeks num">{fmtWeeks(s.weeks, sem.totalWeeks)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </Sheet>
   );
 }

@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ClassTimetable, TimetableData } from '../domain/types';
 import { departmentsOrdered } from '../domain/classes';
 import { SchoolBrand } from './brand';
 import { ThemeToggle } from './theme-toggle';
+
+const DIRECTORY_EASE = [0.22, 1, 0.36, 1] as const;
 
 /*
  * 班级选择页（issue #5 / PRD §3.5）：单屏两级列表，先院系后班级；选完回给 App 写记忆。
@@ -23,8 +26,19 @@ export function ClassDirectory({ data, initialClass, onPick, compact = false }: 
 }) {
   const deps = useMemo(() => departmentsOrdered(data.departments), [data]);
   const [query, setQuery] = useState('');
+  const reduced = useReducedMotion();
+  const idPrefix = useId();
   const currentButton = useRef<HTMLButtonElement>(null);
   const searchTerm = query.trim().toLowerCase();
+  const scopeKey = `${searchTerm ? 'search' : 'browse'}:${initialClass ?? ''}`;
+  const [overrides, setOverrides] = useState<{ scope: string; map: Record<string, boolean> }>({ scope: scopeKey, map: {} });
+  const openMap = overrides.scope === scopeKey ? overrides.map : {};
+  const toggleDepartment = (name: string, open: boolean) => {
+    setOverrides((prev) => ({
+      scope: scopeKey,
+      map: { ...(prev.scope === scopeKey ? prev.map : {}), [name]: !open },
+    }));
+  };
   const matches = useMemo(() => deps.map((d) => ({
     ...d,
     classes: d.name.toLowerCase().includes(searchTerm)
@@ -64,33 +78,85 @@ export function ClassDirectory({ data, initialClass, onPick, compact = false }: 
       </form>
       {compact && <h2 className="tree-heading">院系与班级</h2>}
       {initialClass && !hasCurrent && <div className="term-note">未找到班级「{initialClass}」，请重新选择</div>}
-      {searchTerm && (
-        <div className="class-search-status">
-          <span role="status">{matchCount ? `找到 ${matchCount} 个班级` : '未找到匹配班级，请尝试年级、专业或院系名称'}</span>
-          <button type="button" onClick={() => setQuery('')}>清空搜索</button>
-        </div>
-      )}
-      <div className="departments" key={searchTerm || initialClass} hidden={matches.length === 0}>
-        {matches.map((d, di) => (
-          <details key={d.name} className="department" open={!!searchTerm || (hasCurrent ? d.classes.some((c) => c.name === initialClass) : di === 0)}>
-            <summary>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
-              <span>{d.name}</span>
-              <small className="num">{d.classes.length}<span className="count-label"> 个班</span></small>
-            </summary>
-            <div className="class-list">
-              {d.classes.map((c) => {
-                const active = c.name === initialClass;
-                return (
-                  <button key={c.name} ref={active ? currentButton : undefined} onClick={() => onPick(c)} aria-current={active ? 'true' : undefined} className={`class-option${active ? ' active' : ''}`}>
-                    <span>{c.name}{active && <small className={compact ? 'sr-only' : undefined}>当前班级</small>}</span>
-                    {active ? CHECK : !compact && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>}
-                  </button>
-                );
-              })}
+      <AnimatePresence initial={false}>
+        {searchTerm && (
+          <motion.div
+            key="search-status"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0, overflow: 'hidden' }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, overflow: 'hidden', transition: { duration: 0.14 } }}
+            transition={reduced ? { duration: 0.01 } : { duration: 0.2, ease: DIRECTORY_EASE }}
+            onAnimationComplete={(def) => {
+              if (typeof def === 'object' && def && 'height' in def && def.height === 'auto') {
+                const el = document.querySelector<HTMLElement>('.class-search-status')?.parentElement;
+                if (el) el.style.overflow = '';
+              }
+            }}
+          >
+            <div className="class-search-status">
+              <span role="status">{matchCount ? `找到 ${matchCount} 个班级` : '未找到匹配班级，请尝试年级、专业或院系名称'}</span>
+              <button type="button" onClick={() => setQuery('')}>清空搜索</button>
             </div>
-          </details>
-        ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="departments" hidden={matches.length === 0}>
+        {matches.map((d, di) => {
+          const defaultOpen = !!searchTerm || (hasCurrent ? d.classes.some((c) => c.name === initialClass) : di === 0);
+          const isOpen = openMap[d.name] ?? defaultOpen;
+          const panelId = `${idPrefix}-dep-${di}`;
+          return (
+            <motion.div
+              key={d.name}
+              className="department"
+              initial={reduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.18, ease: DIRECTORY_EASE }}
+            >
+              <button
+                type="button"
+                className="department-trigger"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => toggleDepartment(d.name, isOpen)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+                <span>{d.name}</span>
+                <small className="num">{d.classes.length}<span className="count-label"> 个班</span></small>
+              </button>
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    id={panelId}
+                    className="department-panel"
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0, overflow: 'hidden' }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, overflow: 'hidden', transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }}
+                    transition={reduced ? { duration: 0.01 } : { duration: 0.22, ease: DIRECTORY_EASE }}
+                    onAnimationComplete={(def) => {
+                      if (typeof def === 'object' && def && 'height' in def && def.height === 'auto') {
+                        const el = document.getElementById(panelId);
+                        if (el) el.style.overflow = '';
+                      }
+                    }}
+                  >
+                    <div className="class-list">
+                      {d.classes.map((c) => {
+                        const active = c.name === initialClass;
+                        return (
+                          <button key={c.name} ref={active ? currentButton : undefined} onClick={() => onPick(c)} aria-current={active ? 'true' : undefined} className={`class-option${active ? ' active' : ''}`}>
+                            <span>{c.name}{active && <small className={compact ? 'sr-only' : undefined}>当前班级</small>}</span>
+                            {active ? CHECK : !compact && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          );
+        })}
       </div>
     </nav>
   );

@@ -6,6 +6,8 @@ import type { Semester } from '../domain/types';
 import { monthDays, shiftMonth } from './calendar-dates';
 import { PAGE, WD } from './ui';
 
+const CALENDAR_EASE = [0.22, 1, 0.36, 1] as const;
+
 export function MonthCalendar({ sem, month, selectedDate, today, week, onMonth, onPick }: {
   sem: Semester;
   month: string;
@@ -16,6 +18,12 @@ export function MonthCalendar({ sem, month, selectedDate, today, week, onMonth, 
   onPick: (date: string) => void;
 }) {
   const calendar = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const monthKey = month.slice(0, 7);
+  const [nav, setNav] = useState({ month: monthKey, dir: 0 });
+  if (nav.month !== monthKey) {
+    setNav({ month: monthKey, dir: monthKey > nav.month ? 1 : -1 });
+  }
   const days = monthDays(month);
   const weekStart = dateOf(sem, week, 1), weekEnd = dateOf(sem, week, 7);
   const focusDate = (date: string) => {
@@ -25,7 +33,17 @@ export function MonthCalendar({ sem, month, selectedDate, today, week, onMonth, 
   return (
     <div className="month-calendar" ref={calendar}>
       <div className="month-heading">
-        <h2 className="num" aria-live="polite">{month.slice(0, 4)}年{Number(month.slice(5, 7))}月</h2>
+        <h2 className="num" aria-live="polite">
+          <motion.span
+            key={monthKey}
+            className="inline-block"
+            initial={reduced || nav.dir === 0 ? false : { opacity: 0, x: nav.dir * 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={reduced ? { duration: 0.01 } : { duration: 0.18, ease: CALENDAR_EASE }}
+          >
+            {month.slice(0, 4)}年{Number(month.slice(5, 7))}月
+          </motion.span>
+        </h2>
         <div>
           <button className="month-today" onClick={() => onPick(today)}>今天</button>
           <button aria-label="上个月" onClick={() => onMonth(shiftMonth(month, -1))}>‹</button>
@@ -33,33 +51,43 @@ export function MonthCalendar({ sem, month, selectedDate, today, week, onMonth, 
         </div>
       </div>
       <div className="month-weekdays" aria-hidden="true">{['一', '二', '三', '四', '五', '六', '日'].map(day => <span key={day}>{day}</span>)}</div>
-      <div className="month-days" role="group" aria-label="选择日期">
-        {days.map(date => {
-          const selected = date === selectedDate;
-          const isToday = date === today;
-          const inMonth = date.slice(0, 7) === month.slice(0, 7);
-          return <button
-            key={date}
-            data-date={date}
-            tabIndex={date === (selectedDate.slice(0, 7) === month.slice(0, 7) ? selectedDate : `${month.slice(0, 7)}-01`) ? 0 : -1}
-            aria-label={`${date} ${WD[weekdayOf(date)]}${isToday ? '，今天' : ''}${date >= weekStart && date <= weekEnd ? '，当前显示周' : ''}`}
-            aria-pressed={selected}
-            aria-current={isToday ? 'date' : undefined}
-            className={`num${!inMonth ? ' other-month' : ''}${date >= weekStart && date <= weekEnd ? ' displayed-week' : ''}${isToday ? ' is-today' : ''}`}
-            onClick={() => onPick(date)}
-            onKeyDown={event => {
-              let next: string | undefined;
-              if (event.key === 'ArrowLeft') next = addDays(date, -1);
-              if (event.key === 'ArrowRight') next = addDays(date, 1);
-              if (event.key === 'ArrowUp') next = addDays(date, -7);
-              if (event.key === 'ArrowDown') next = addDays(date, 7);
-              if (event.key === 'Home') next = addDays(date, 1 - weekdayOf(date));
-              if (event.key === 'End') next = addDays(date, 7 - weekdayOf(date));
-              if (event.key === 'PageUp' || event.key === 'PageDown') next = shiftMonth(date, event.key === 'PageUp' ? -1 : 1);
-              if (next) { event.preventDefault(); focusDate(next); }
-            }}
-          >{Number(date.slice(8))}</button>;
-        })}
+      <div className="month-days-viewport">
+        <motion.div
+          key={monthKey}
+          className="month-days"
+          role="group"
+          aria-label="选择日期"
+          initial={reduced || nav.dir === 0 ? false : { opacity: 0, x: nav.dir * 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={reduced ? { duration: 0.01 } : { duration: 0.2, ease: CALENDAR_EASE }}
+        >
+          {days.map(date => {
+            const selected = date === selectedDate;
+            const isToday = date === today;
+            const inMonth = date.slice(0, 7) === month.slice(0, 7);
+            return <button
+              key={date}
+              data-date={date}
+              tabIndex={date === (selectedDate.slice(0, 7) === month.slice(0, 7) ? selectedDate : `${month.slice(0, 7)}-01`) ? 0 : -1}
+              aria-label={`${date} ${WD[weekdayOf(date)]}${isToday ? '，今天' : ''}${date >= weekStart && date <= weekEnd ? '，当前显示周' : ''}`}
+              aria-pressed={selected}
+              aria-current={isToday ? 'date' : undefined}
+              className={`num${!inMonth ? ' other-month' : ''}${date >= weekStart && date <= weekEnd ? ' displayed-week' : ''}${isToday ? ' is-today' : ''}`}
+              onClick={() => onPick(date)}
+              onKeyDown={event => {
+                let next: string | undefined;
+                if (event.key === 'ArrowLeft') next = addDays(date, -1);
+                if (event.key === 'ArrowRight') next = addDays(date, 1);
+                if (event.key === 'ArrowUp') next = addDays(date, -7);
+                if (event.key === 'ArrowDown') next = addDays(date, 7);
+                if (event.key === 'Home') next = addDays(date, 1 - weekdayOf(date));
+                if (event.key === 'End') next = addDays(date, 7 - weekdayOf(date));
+                if (event.key === 'PageUp' || event.key === 'PageDown') next = shiftMonth(date, event.key === 'PageUp' ? -1 : 1);
+                if (next) { event.preventDefault(); focusDate(next); }
+              }}
+            >{Number(date.slice(8))}</button>;
+          })}
+        </motion.div>
       </div>
       <div className="month-key"><span>● 所选日</span><span>○ 今天</span><span>浅底为显示周</span></div>
     </div>
@@ -138,11 +166,14 @@ export function CalendarOverlay({ children, label, onClose, anchor, side = 'left
     };
   }, []);
   return createPortal(<>
-    <motion.div className="calendar-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={reduced ? { duration: 0.1 } : PAGE} onClick={onClose} />
+    <motion.div className="calendar-scrim" style={present ? undefined : { pointerEvents: 'none' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={reduced ? { duration: 0.08 } : anchor ? { duration: 0.18, ease: CALENDAR_EASE } : PAGE} onClick={onClose} />
     <motion.div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
       onClickCapture={event => { if (!present) { event.preventDefault(); event.stopPropagation(); } }}
       className={`calendar-overlay ${anchor ? 'date-popover' : `${side}-navigation`}`} style={bounds}
-      initial={{ x: anchor || reduced ? 0 : side === 'right' ? '100%' : '-100%', opacity: reduced || anchor ? 0 : 1 }} animate={{ x: 0, opacity: 1 }} exit={{ x: anchor || reduced ? 0 : side === 'right' ? '100%' : '-100%', opacity: reduced || anchor ? 0 : 1 }} transition={reduced ? { duration: 0.1 } : PAGE}>
+      initial={anchor ? (reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -6 }) : { x: reduced ? 0 : side === 'right' ? '100%' : '-100%', opacity: reduced ? 0 : 1 }}
+      animate={anchor ? { opacity: 1, scale: 1, y: 0 } : { x: 0, opacity: 1 }}
+      exit={anchor ? (reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -4 }) : { x: reduced ? 0 : side === 'right' ? '100%' : '-100%', opacity: reduced ? 0 : 1 }}
+      transition={reduced ? { duration: 0.08 } : anchor ? { duration: 0.18, ease: CALENDAR_EASE } : PAGE}>
       <div className="navigation-heading"><h2>{label}</h2><button className="navigation-close" aria-label={anchor ? '关闭日期选择器' : side === 'right' ? '关闭班级目录' : '关闭月历与课程导航'} onClick={onClose}>×</button></div>
       <div className="calendar-overlay-scroll">{children}</div>
     </motion.div>

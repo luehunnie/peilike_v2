@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ClassTimetable, Session } from '../domain/types';
 import { searchSessions, type SearchHit } from '../domain/search';
 import { ThemeToggle } from './theme-toggle';
 import { WD } from './ui';
+
+const SEARCH_EASE = [0.22, 1, 0.36, 1] as const;
 
 /*
  * 搜索页（issue #7 / PRD §3.4）：功能自上游嘎嘎课程表 src/app/RealApp.tsx 的 SearchPalette
@@ -53,6 +56,7 @@ export function SearchPalette({ cls, onClose, onPick }: {
   onPick: (s: Session) => void;
 }) {
   const [q, setQ] = useState('');
+  const reduced = useReducedMotion();
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => inputRef.current?.focus(), []);
 
@@ -70,6 +74,7 @@ export function SearchPalette({ cls, onClose, onPick }: {
 
   const groups = useMemo(() => searchSessions(cls.sessions, q), [cls, q]);
   const sections = ([['课程', groups.courses], ['老师', groups.teachers], ['教室', groups.rooms]] as const).filter(([, l]) => l.length > 0);
+  const isEmpty = Boolean(q.trim() && sections.length === 0);
 
   return (
     <div className="workspace">
@@ -90,29 +95,66 @@ export function SearchPalette({ cls, onClose, onPick }: {
         </div>
 
         <div className="search-box">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-        <input
-          ref={inputRef}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="搜索课程、老师或教室"
-          aria-label="搜索课程、老师或教室"
-        />
-      </div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="搜索课程、老师或教室"
+            aria-label="搜索课程、老师或教室"
+          />
+        </div>
 
-        {sections.map(([label, list]) => (
-          <div key={label}>
-            <div className="section-label">{label}</div>
-            <div className="results">
-              {list.map((h) => (
-                <HitRow key={`${label}:${h.course}`} h={h} q={q} onPick={onPick} />
-              ))}
-            </div>
-          </div>
-        ))}
-        {q.trim() && sections.length === 0 && (
-          <div className="archive-note">没有找到匹配的课程，换个关键词试试</div>
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          {isEmpty ? (
+            <motion.div
+              key="empty"
+              className="archive-note"
+              role="status"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4, transition: { duration: 0.12 } }}
+              transition={reduced ? { duration: 0.01 } : { duration: 0.2, ease: SEARCH_EASE }}
+            >
+              没有找到匹配的课程，换个关键词试试
+            </motion.div>
+          ) : sections.length > 0 ? (
+            <motion.div
+              key="results"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4, transition: { duration: 0.12 } }}
+              transition={reduced ? { duration: 0.01 } : { duration: 0.18, ease: SEARCH_EASE }}
+            >
+              <AnimatePresence initial={false}>
+                {sections.map(([label, list]) => (
+                  <motion.div
+                    key={label}
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4, transition: { duration: 0.12 } }}
+                    transition={reduced ? { duration: 0.01 } : { duration: 0.2, ease: SEARCH_EASE }}
+                  >
+                    <div className="section-label">{label}</div>
+                    <div className="results">
+                      {list.map((h) => (
+                        <motion.div
+                          key={`${label}:${h.course}`}
+                          className="result-item"
+                          initial={reduced ? false : { opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={reduced ? { duration: 0 } : { duration: 0.16, ease: SEARCH_EASE }}
+                        >
+                          <HitRow h={h} q={q} onPick={onPick} />
+                        </motion.div>
+                      ))}
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </div>
     </div>
   );

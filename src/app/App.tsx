@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import type { TimetableData } from '../domain/types';
 import { findClass } from '../domain/classes';
 import { fetchTimetable, readTimetableCache, writeTimetableCache } from './data-store';
@@ -67,11 +68,21 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
+
 export default function App() {
-  return <div className="app-shell"><DataNotice /><TimetableApp /></div>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="app-shell">
+        <DataNotice />
+        <TimetableApp />
+      </div>
+    </MotionConfig>
+  );
 }
 
 function TimetableApp() {
+  const reduced = useReducedMotion();
   /* 日期属于浏览状态，换班时保留；不写入本地存储。 */
   const [selectedDate, setSelectedDate] = useState(todayStr);
   /* 启动即读缓存：有缓存当帧渲染，无缓存先出加载态 */
@@ -125,9 +136,9 @@ function TimetableApp() {
     if (urlClass.current && cls) writeStored(cls.name);
   }, [cls]);
 
-  /* 无数据：加载态或错误页（有缓存不会走到这里） */
-  if (!data) {
-    return failed ? (
+  const viewKey = !data ? (failed ? 'error' : 'loading') : !cls ? 'select' : 'week';
+  const view = !data ? (
+    failed ? (
       <LoadError
         onRetry={() => {
           setFailed(false);
@@ -136,24 +147,17 @@ function TimetableApp() {
       />
     ) : (
       <Loading />
-    );
-  }
-
-  /* 首次或未知班级进入目录；课表内从现有数据选择班级，不重新请求。 */
-  if (!cls) {
-    return (
-      <ClassSelect
-        data={data}
-        initialClass={wanted || null}
-        onPick={(c) => {
-          writeStored(c.name);
-          setPickedName(c.name);
-        }}
-      />
-    );
-  }
-
-  return (
+    )
+  ) : !cls ? (
+    <ClassSelect
+      data={data}
+      initialClass={wanted || null}
+      onPick={(c) => {
+        writeStored(c.name);
+        setPickedName(c.name);
+      }}
+    />
+  ) : (
     <WeekView
       key={cls.name}
       data={data}
@@ -165,5 +169,23 @@ function TimetableApp() {
         setPickedName(c.name);
       }}
     />
+  );
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={viewKey}
+        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={
+          reduced
+            ? { opacity: 0 }
+            : { opacity: 0, y: -6, transition: { duration: 0.14, ease: [0.4, 0, 1, 1] } }
+        }
+        transition={reduced ? { duration: 0.01 } : { duration: 0.22, ease: VIEW_EASE }}
+      >
+        {view}
+      </motion.div>
+    </AnimatePresence>
   );
 }
